@@ -497,6 +497,18 @@ def test_a_format_that_is_added_changed_or_taken_away_is_a_finding_of_an_answer_
     assert breaking_changes(added, copy.deepcopy(added)) == []
 
 
+def test_a_response_cannot_change_between_a_map_and_fixed_members() -> None:
+    """Coverage moved answer["daily"] to answer["resolutions"]["daily"] (GH-4916)."""
+    baseline, current = _document(), _document()
+    resolutions = {"type": "object", "additionalProperties": {"type": "string"}}
+    baseline["components"]["schemas"]["Things"] = resolutions
+    current["components"]["schemas"]["Things"] = {"type": "object", "properties": {"resolutions": resolutions}}
+
+    where = "GET /api/v1/things 200 application/json"
+    assert breaking_changes(baseline, current) == [f"{where}: a map was replaced by fixed members"]
+    assert breaking_changes(current, baseline) == [f"{where}: member resolutions was removed"]
+
+
 def test_a_reference_that_moved_is_not_a_break() -> None:
     """The same response written inline or as a reference to a component compares alike."""
     inline = _document()["paths"]["/api/v1/things"]["get"]["responses"]["404"]

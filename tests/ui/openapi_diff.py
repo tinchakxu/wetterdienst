@@ -67,10 +67,12 @@ _AGGREGATION_MEMBERS = "GH-4894, decided on 2026-12-18 before 1.0: `quantile`, `
 _UNIT_TYPE = "GH-4893, decided on 2026-12-18 before 1.0: `quantity` of a parameter in the `metadata` block is `unit_type`, as `coverage` and `glossary` name it, and `unit` is the unit's name with `unit_symbol` beside it"
 _SERIES_DATES = "GH-4892, decided on 2026-12-18 before 1.0: the dates of a series searched are `first_timestamp` and `last_timestamp` in `values` and in `statistics` alike, one name pair"
 _CHANGED_ALTERNATIVE = "a consequence of the accepted changes of the member it contains (a `date-time`, the name of a member, and for a GeoJSON collection the `type` and `features` at its top where a `data` member held them, GH-4891): a schema that changed inside is another alternative to the differ, one gone and one added, with nothing else different"
+_COVERAGE_ENVELOPE = "GH-4890, decided on 2026-12-18 before 1.0: coverage now returns the map under `resolutions` beside `metadata`, as noted in the **Breaking** entry of the changelog"
 _GLOSSARY_ENVELOPE = "GH-4890, decided on 2026-12-18 before 1.0: the glossary answers the envelope of every data answer, a `metadata` block and `parameters`, no longer the bare list; a **Breaking** entry of the changelog"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
 ACCEPTED_BREAKS: dict[str, str] = {
+    "GET /api/v1/coverage 200 application/json: a map was replaced by fixed members": _COVERAGE_ENVELOPE,
     "GET /api/v1/glossary 200 application/json: type changed from array to object": _GLOSSARY_ENVELOPE,
     "GET /api/v1/history 200 application/json.histories[].device[].valid_from: format changed from none to date-time": _DATE_TIME,
     "GET /api/v1/history 200 application/json.histories[].device[].valid_to: format changed from none to date-time": _DATE_TIME,
@@ -564,6 +566,8 @@ def _object(
             asked=asked,
             seen=seen,
         )
+    elif not asked and isinstance(old_node.get("additionalProperties"), dict) and new_properties:
+        found.append(f"{where}: a map was replaced by fixed members")
     return found
 
 
