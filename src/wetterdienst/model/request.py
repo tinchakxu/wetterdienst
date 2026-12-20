@@ -121,15 +121,18 @@ def limit_to_window(
     start: dt.datetime | None,
     end: dt.datetime | None,
     end_buffer_days: int | None = None,
+    *,
+    check_start: bool = True,
 ) -> pl.DataFrame:
     """Keep the rows of a station list whose record overlaps the window.
 
-    A row is left out when its `start_timestamp` is after the window, which is a historical fact, or its
+    A row is left out when its `start_timestamp` is after the window and `check_start` is true, or its
     `end_timestamp` is before the window by more than the buffer, which is the one thing the index cannot
     state exactly for a station that is still reporting (see `TimeseriesValues._begins_after_window`). The
     start is compared exactly, as the index publishes the first day with a reading: of DWD's stations with
     the latest starts, the first reading of every one was on its `start_timestamp`, at daily, hourly and
-    monthly resolution. A bound the provider does not publish states nothing either way, so the row is kept.
+    monthly resolution. Where readings can predate the listed start (ECCC), only the end is checked.
+    A bound the provider does not publish states nothing either way, so the row is kept.
     Without a window (no `start` or no `end`) the list is returned as it is.
 
     The buffer is `end_buffer_days` for every resolution, `0` comparing the end exactly. Where it is None,
@@ -146,6 +149,8 @@ def limit_to_window(
     else:
         buffer = pl.lit(dt.timedelta(days=end_buffer_days), dtype=pl.Duration("us"))
     ends_in_time = pl.col("end_timestamp").is_null() | (pl.col("end_timestamp") + buffer >= start)
+    if not check_start:
+        return df.filter(ends_in_time)
     begins_in_time = pl.col("start_timestamp").is_null() | (pl.col("start_timestamp") <= end)
     return df.filter(ends_in_time & begins_in_time)
 
@@ -1078,6 +1083,7 @@ class TimeseriesRequest:
             cast("dt.datetime | None", self.start),
             cast("dt.datetime | None", self.end),
             cast("Options", self.options).station_window_end_buffer,
+            check_start=self.station_list_bounds_hold,
         )
 
     @records_warnings()
@@ -1443,8 +1449,8 @@ class TimeseriesRequest:
                 lags a station that is still reporting, so a station is kept until the end is that far
                 before the window: two days, 62 for monthly and 732 for annual, or the
                 `station_window_end_buffer` option (days, 0 for the exact end) for every resolution. The
-                start is compared exactly. A frame that has been through the window already is left as it
-                is by a second pass. The other filters (`filter_by_station_id`,
+                start is compared exactly unless the network can have earlier readings (ECCC). A second
+                pass leaves the frame unchanged. The other filters (`filter_by_station_id`,
                 `filter_by_rank`, `filter_by_distance`, `filter_by_bbox`, `filter_by_sql`) select among the
                 whole list, whatever the window.
 
@@ -1478,6 +1484,7 @@ class TimeseriesRequest:
             cast("dt.datetime | None", self.start),
             cast("dt.datetime | None", self.end),
             cast("Options", self.options).station_window_end_buffer,
+            check_start=self.station_list_bounds_hold,
         )
 
         # WRatio (rapidfuzz's weighted composite of ratio/partial/token-sort/token-set with

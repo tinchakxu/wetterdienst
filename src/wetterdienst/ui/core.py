@@ -3426,7 +3426,8 @@ def limit_stations_to_window(stations: StationsResult) -> StationsResult:
     leaves out the stations that cannot have a reading in it -- a nearest-three listing for a day this
     year included stations that closed a century ago. The rule is the core's (`limit_to_window` of
     `wetterdienst.model.request`, which `filter_by_name` applies as well): a row is left out when its
-    `start_timestamp` is after the window, or its `end_timestamp` is before the window by more than
+    `start_timestamp` is after the window (unless the network can have earlier readings, as ECCC can),
+    or its `end_timestamp` is before the window by more than
     the buffer: the `station_window_end_buffer` option of the request in days, else the default of its
     resolution (two days, 62 for monthly, 732 for annual). Without a window the listing is returned as it is.
 
@@ -3438,7 +3439,13 @@ def limit_stations_to_window(stations: StationsResult) -> StationsResult:
     """
     return replace(
         stations,
-        df=limit_to_window(stations.df, stations.start, stations.end, stations.options.station_window_end_buffer),
+        df=limit_to_window(
+            stations.df,
+            stations.start,
+            stations.end,
+            stations.options.station_window_end_buffer,
+            check_start=getattr(stations.request, "station_list_bounds_hold", True),
+        ),
     )
 
 

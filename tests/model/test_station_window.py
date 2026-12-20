@@ -33,6 +33,7 @@ from wetterdienst.provider.eccc.observation import EcccObservationRequest
 from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
 from wetterdienst.provider.smhi.observation import SmhiObservationRequest
+from wetterdienst.ui.core import limit_stations_to_window
 from wetterdienst.ui.limits import estimate_rows, selected_station_count
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
@@ -518,6 +519,22 @@ def test_a_network_that_opts_out_names_why() -> None:
             else:
                 assert api.station_list_bounds_note is None
     assert opted_out == ["eccc/observation"]
+
+
+def test_eccc_name_and_listing_keep_a_station_before_its_listed_start() -> None:
+    """ECCC can have hourly rain before HLY_FIRST_DATE, but a station that closed long ago stays out (GH-4884)."""
+    request = EcccObservationRequest(parameters=[("hourly", "data")], start="2010", end="2010")
+    df = _frame(
+        [
+            ("Riverside", dt.datetime(2013, 12, 10, tzinfo=UTC), None),
+            ("Closed", None, dt.datetime(2000, 1, 1, tzinfo=UTC)),
+        ],
+        resolution="hourly",
+        dataset="data",
+    )
+
+    assert request.filter_by_name("Riverside", df_all=df).df.get_column("station_id").to_list() == ["Riverside"]
+    assert limit_stations_to_window(_result(request, df)).df.get_column("station_id").to_list() == ["Riverside"]
 
 
 def test_eccc_counts_every_station_and_its_walk_reads_as_it_did(monkeypatch: pytest.MonkeyPatch) -> None:
